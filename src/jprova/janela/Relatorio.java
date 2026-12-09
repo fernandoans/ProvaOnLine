@@ -1,14 +1,9 @@
 package jprova.janela;
 
+import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.text.DecimalFormat;
-import java.text.DecimalFormatSymbols;
-import java.util.List;
-import java.util.Locale;
-import java.util.Objects;
-
-import javax.swing.JLabel;
+import java.net.URL;
 
 import com.itextpdf.text.BaseColor;
 import com.itextpdf.text.Document;
@@ -21,199 +16,140 @@ import com.itextpdf.text.Paragraph;
 import com.itextpdf.text.pdf.PdfWriter;
 
 import jprova.banco.Questao;
+import jprova.banco.ResultadoProva;
 import jprova.util.Atributo;
 
+/**
+ * Gera o relatório em PDF com o resultado da prova.
+ */
 public class Relatorio {
 
-	private final JLabel[] labAC;
-	private final List<Questao> questoes;
-	private Questao qst;
-    private double notaProva = 0.0;
-	
-	private String nome;
-	private String gasto;
-	private String media;
-	private String acertadas;
-	private String percentual;
-	private Document document;
+    private static final BaseColor AZUL_ESCURO = new BaseColor(0, 69, 98);
+    private static final BaseColor AZUL_CLARO = new BaseColor(0, 83, 117);
+    private static final BaseColor CINZA_AZULADO = new BaseColor(120, 144, 156);
 
-    private final DecimalFormat FORMAT;
+    private final ResultadoProva resultado;
 
-	public Relatorio(JLabel[] labAC, List<Questao> questoes) {
-		this.labAC = labAC;
-		this.questoes = questoes;
-        Locale LOCAL = new Locale("pt", "BR");
-		FORMAT = new DecimalFormat("##0.00", new DecimalFormatSymbols(LOCAL));
-	}
-	
-	public void salvar(double notaProva, String nome) throws DocumentException, IOException {
-		this.notaProva = notaProva;
-		document = new Document(PageSize.A4, 50F, 50F, 50F, 50F);
-		@SuppressWarnings("unused")
-		PdfWriter writer = PdfWriter.getInstance(document,
-			new FileOutputStream("Desemp_" + letras(nome) + ".pdf"));
-		document.open();
-		document.add(Image.getInstance(Atributo.getResource("jprova/imagens/ProvaOnLine.jpg")));
-
-		gerarCapa();
-		gerarTotais();
-		gerarResumoQuestoes();
-
-		document.close();
-	}
-	
-	private String letras(String nome) {
-		nome = nome.toUpperCase().trim();
-		StringBuilder ret = new StringBuilder("" + nome.charAt(0));
-		for (int i = 1; i < nome.length(); i++) {
-			if (nome.charAt(i) == ' ') {
-				ret.append(nome.charAt(i + 1));
-			}
-		}
-		return ret.toString();
-	}
-	
-	private void gerarCapa() throws DocumentException {
-		document.add(new Paragraph(Atributo.titulo, FontFactory.getFont(
-				"Helvetica", 22F, 1, new BaseColor(0, 83, 117))));
-		document.add(new Paragraph("Aluno: " + nome, FontFactory.getFont(
-				"Helvetica", 15F, 3, new BaseColor(0, 69, 98))));
-		document.add(new Paragraph("Sua Nota foi: " + FORMAT.format(notaProva), FontFactory.getFont(
-				"Helvetica", 15F, 3, new BaseColor(0, 69, 98))));
-	}
-	
-	private void gerarTotais() throws DocumentException {
-		document.add(new Paragraph("Desempenho", FontFactory.getFont(
-				"Helvetica", 18F, 3, new BaseColor(0, 69, 98))));
-		document.add(new Paragraph("De Tempo:", FontFactory.getFont(
-			"Helvetica", 14F, 3, new BaseColor(190, 214, 218))));
-		document.add(new Paragraph(gasto));
-		document.add(new Paragraph(media));
-		document.add(new Paragraph("De Quest\365es:", FontFactory.getFont(
-			"Helvetica", 14F, 3, new BaseColor(190, 214, 218))));
-		document.add(new Paragraph(acertadas));
-		document.add(new Paragraph(percentual));
-		
-		document.add(new Paragraph("Por \301rea de conhecimento:",
-			FontFactory.getFont("Helvetica", 14F, 3, 
-				new BaseColor(190, 214, 218))));
-		for (int i = 0; i < Atributo.ac.size(); i++)
-			document.add(new Paragraph(labAC[i].getText()));
-	}
-	
-	public void gerarResumoQuestoes() throws DocumentException {
-		document.add(new Paragraph("Resumo das Quest\365es", FontFactory
-				.getFont("Helvetica", 18F, 1, new BaseColor(0, 69, 98))));
-		boolean acertou;
-        for (Questao questoe : questoes) {
-            qst = questoe;
-            acertou = qst.isCorrigir();
-
-            document.add(new Paragraph(
-                    qst.getIdentificacao() +
-                            " - " + getResultado(acertou) +
-                            " - Área: " + qst.getArea()));
-
-            String resultado;
-            if (qst.getTipo() == 'O') {
-				document.add(new Paragraph(getMarcouObj(acertou), getFontePadrao()));
-				resultado = getResObj();
-			} else if (qst.getTipo() == 'B') {
-				document.add(new Paragraph(getMarcouBin(acertou), getFontePadrao()));
-				resultado = getResBin();
-            } else { // Tanto S como B
-                document.add(new Paragraph(getMarcouSubj(), getFontePadrao()));
-                resultado = qst.getResposta();
-            }
-            document.add(new Paragraph("Pergunta:", getFontePadrao()));
-            document.add(new Paragraph(qst.getPergunta(), getFontePadrao()));
-            document.add(new Paragraph("Resposta Correta:", getFontePadrao()));
-            document.add(new Paragraph(resultado, getFontePadrao()));
-        }
-	}
-	
-	private Font getFontePadrao() {
-		return FontFactory.getFont("Courier", 9F, 0, new BaseColor(0, 0, 0));
-	}
-	
-	private String getResultado(boolean acertou) { 
-		if (acertou)
-			return "Correta";
-		if (qst.getOpcaoEscolhida().isEmpty())
-			return "N\343o respondida";
-		return "Incorreta";
-	}
-	
-	private String getResObj() {
-        return switch (qst.getResposta().charAt(0)) {
-            case 65 -> // 'A'
-                    qst.getOpcaoA();
-            case 66 -> // 'B'
-					qst.getOpcaoB();
-            case 67 -> // 'C'
-					qst.getOpcaoC();
-            case 68 -> // 'D'
-					qst.getOpcaoD();
-            case 69 -> // 'E'
-					Atributo.OPCAO_E;
-            case 70 -> // 'F'
-					Atributo.OPCAO_F;
-            default -> "";
-        };
+    public Relatorio(ResultadoProva resultado) {
+        this.resultado = resultado;
     }
 
-	private String getResBin() {
-		return switch (qst.getResposta().charAt(0)) {
-			case 65 -> // 'A'
-					Atributo.OPCAO_VERDADEIRO;
-			case 66 -> // 'B'
-					Atributo.OPCAO_FALSO;
-			default -> "";
-		};
-	}
+    public void salvar(File destino, String nome) throws DocumentException, IOException {
+        Document document = new Document(PageSize.A4, 50F, 50F, 50F, 50F);
+        FileOutputStream saida = new FileOutputStream(destino);
+        try {
+            PdfWriter.getInstance(document, saida);
+            document.open();
 
-	private String getMarcouObj(boolean acertou) {
-		if (qst.getOpcaoEscolhida().isEmpty())
-			return "Você não respondeu"; 
+            adicionarLogo(document);
+            gerarCapa(document, nome);
+            gerarTotais(document);
+            gerarResumoQuestoes(document);
+        } finally {
+            try {
+                if (document.isOpen()) {
+                    document.close();
+                }
+            } finally {
+                saida.close();
+            }
+        }
+    }
 
-		String ret = "Você marcou " + qst.getOpcaoEscolhida();
-		if (!acertou) {
-			ret += " e a opção correta é " + qst.getResposta();
-		}
-		return ret;
-	}
+    private void adicionarLogo(Document document) throws DocumentException, IOException {
+        URL url = Atributo.getResource("jprova/imagens/ProvaOnLine.jpg");
+        if (url == null) {
+            return;
+        }
+        Image logo = Image.getInstance(url);
+        logo.scaleToFit(110, 110);
+        logo.setAlignment(Image.ALIGN_CENTER);
+        document.add(logo);
+    }
 
-	private String getMarcouBin(boolean acertou) {
-		if (qst.getOpcaoEscolhida().isEmpty())
-			return "Você não respondeu";
+    private void gerarCapa(Document document, String nome) throws DocumentException {
+        Paragraph titulo = new Paragraph(Atributo.titulo, fonte(22, Font.BOLD, AZUL_CLARO));
+        titulo.setAlignment(Paragraph.ALIGN_CENTER);
+        titulo.setSpacingAfter(12);
+        document.add(titulo);
 
-		String ret = "Você marcou " + (Objects.equals(qst.getOpcaoEscolhida(), "A")?Atributo.OPCAO_VERDADEIRO:Atributo.OPCAO_FALSO);
-		if (!acertou) {
-			ret += " e a opção correta é " + (Objects.equals(qst.getResposta(), "A")?Atributo.OPCAO_VERDADEIRO:Atributo.OPCAO_FALSO);
-		}
-		return ret;
-	}
+        document.add(new Paragraph("Aluno: " + nome, fonte(15, Font.ITALIC, AZUL_ESCURO)));
+        document.add(new Paragraph("Sua Nota foi: " + resultado.getNotaFormatada(),
+                fonte(15, Font.ITALIC, AZUL_ESCURO)));
+        document.add(new Paragraph(" "));
+    }
 
-	private String getMarcouSubj() { 
-		if (qst.getOpcaoEscolhida().isEmpty()) {
-			return "Você não respondeu"; 
-		}
-		return "Você escreveu: " + qst.getOpcaoEscolhida();
-	}
+    private void gerarTotais(Document document) throws DocumentException {
+        document.add(new Paragraph("Desempenho", fonte(18, Font.BOLD, AZUL_ESCURO)));
+        document.add(new Paragraph("De Tempo:", fonte(13, Font.BOLD, CINZA_AZULADO)));
+        document.add(new Paragraph("Gasto: " + resultado.getTempoGastoFormatado()));
+        document.add(new Paragraph("Média gasta por questão: " + resultado.getTempoMedioFormatado()));
+        document.add(new Paragraph("De Questões:", fonte(13, Font.BOLD, CINZA_AZULADO)));
+        document.add(new Paragraph("Quantidade Acertadas: " + resultado.getAcertos()
+                + " de " + resultado.getTotal()));
+        document.add(new Paragraph("Percentual Acertado: " + resultado.getPercentualAcertoFormatado() + " %"));
+        document.add(new Paragraph(" "));
 
-	public void setNome(String nome) {
-		this.nome = nome;
-	}
-	public void setGasto(String gasto) {
-		this.gasto = gasto;
-	}
-	public void setMedia(String media) {
-		this.media = media;
-	}
-	public void setAcertadas(String acertadas) {
-		this.acertadas = acertadas;
-	}
-	public void setPercentual(String percentual) {
-		this.percentual = percentual;
-	}
+        document.add(new Paragraph("Por Área de Conhecimento:", fonte(13, Font.BOLD, CINZA_AZULADO)));
+        for (ResultadoProva.Area area : resultado.getAreas()) {
+            document.add(new Paragraph(area.nome() + ": " + area.acertos() + " de " + area.total()
+                    + " (" + ResultadoProva.formatarPercentual(area.acertos(), area.total()) + " %)"));
+        }
+        document.add(new Paragraph(" "));
+    }
+
+    private void gerarResumoQuestoes(Document document) throws DocumentException {
+        document.add(new Paragraph("Resumo das Questões", fonte(18, Font.BOLD, AZUL_ESCURO)));
+        for (Questao questao : resultado.getQuestoes()) {
+            document.add(new Paragraph(questao.getIdentificacao()
+                    + " - " + situacao(questao)
+                    + " - Área: " + questao.getArea(), fonte(11, Font.BOLD, AZUL_ESCURO)));
+            document.add(new Paragraph(marcou(questao), fonte(10, Font.NORMAL, BaseColor.BLACK)));
+            document.add(new Paragraph("Pergunta:", fonte(10, Font.BOLD, BaseColor.BLACK)));
+            document.add(new Paragraph(questao.getPergunta(), fonte(9, Font.NORMAL, BaseColor.BLACK)));
+            document.add(new Paragraph("Resposta Correta:", fonte(10, Font.BOLD, BaseColor.BLACK)));
+            document.add(new Paragraph(questao.getRespostaDescricao(), fonte(9, Font.NORMAL, BaseColor.BLACK)));
+            document.add(new Paragraph(" "));
+        }
+    }
+
+    private String situacao(Questao questao) {
+        if (questao.isCorrigir()) {
+            return "Correta";
+        }
+        return questao.getOpcaoEscolhida().isEmpty() ? "Não respondida" : "Incorreta";
+    }
+
+    private String marcou(Questao questao) {
+        if (questao.getOpcaoEscolhida().isEmpty()) {
+            return "Você não respondeu";
+        }
+        if (questao.getTipo() == 'S') {
+            return "Você escreveu: " + questao.getOpcaoEscolhidaDescricao();
+        }
+        String texto = "Você marcou: " + questao.getOpcaoEscolhidaDescricao();
+        if (!questao.isCorrigir()) {
+            texto += " (correta: " + questao.getRespostaDescricao() + ")";
+        }
+        return texto;
+    }
+
+    private static Font fonte(float tamanho, int estilo, BaseColor cor) {
+        return FontFactory.getFont(FontFactory.HELVETICA, tamanho, estilo, cor);
+    }
+
+    /** Iniciais do nome, usadas no nome sugerido do arquivo. */
+    public static String iniciais(String nome) {
+        String limpo = nome == null ? "" : nome.strip();
+        if (limpo.isEmpty()) {
+            return "Aluno";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (String parte : limpo.split("\\s+")) {
+            if (!parte.isEmpty()) {
+                sb.append(Character.toUpperCase(parte.charAt(0)));
+            }
+        }
+        return sb.length() > 6 ? sb.substring(0, 6) : sb.toString();
+    }
 }

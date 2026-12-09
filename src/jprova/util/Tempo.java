@@ -1,59 +1,62 @@
 package jprova.util;
 
 /**
- * Verifica o tempo
- * 
- * @author Fernando
+ * Contagem regressiva da prova.
+ *
+ * <p>O cálculo de formatação é puro: {@link #transHora()} pode ser chamado
+ * quantas vezes for necessário sem alterar o tempo restante. Isso corrige o
+ * comportamento antigo, em que exibir o relógio consumia segundos e duas telas
+ * (prova e resumo) disputavam o mesmo contador.</p>
  */
-public class Tempo {
+public final class Tempo {
 
-	public Tempo() {
-		intHora = 0;
+    private final int totalSegundos;
+    private int restantes;
+
+    public Tempo() {
+        this(0);
     }
 
-	public Tempo(int intHora) {
-		resHora = 0;
-		this.intHora = intHora;
-	}
+    public Tempo(int totalSegundos) {
+        this.totalSegundos = Math.max(0, totalSegundos);
+        this.restantes = this.totalSegundos;
+    }
 
-	public boolean isMaiorZero() {
-		return intHora > 0;
-	}
+    public boolean isMaiorZero() {
+        return restantes > 0;
+    }
 
-	public void reduz() {
-		intHora--;
-		setResHora(intHora);
-	}
+    public void reduz() {
+        if (restantes > 0) {
+            restantes--;
+        }
+    }
 
-	public int getIntHora() {
-		return intHora;
-	}
+    /** Segundos restantes (nome mantido por compatibilidade). */
+    public int getIntHora() {
+        return restantes;
+    }
 
-	public void setResHora(int resHora) {
-		this.resHora = resHora;
-	}
+    public int getTotalSegundos() {
+        return totalSegundos;
+    }
 
-	public int getResHora() {
-		return resHora;
-	}
+    /** Segundos já transcorridos desde o início. */
+    public int getGastos() {
+        return totalSegundos - restantes;
+    }
 
-	public String transHora() {
-		int horHora = 0;
-		int minHora = 0;
-		int segHora = 0;
-		if (resHora > 0) {
-			horHora = resHora / 60 / 60;
-			resHora -= horHora * 60 * 60;
-			if (resHora > 0) {
-				minHora = resHora / 60;
-				segHora = resHora - minHora * 60;
-			}
-		}
-		return Atributo.colocaZero(horHora, 2) +
-                ":" + Atributo.colocaZero(minHora, 2) +
-                ":" + Atributo.colocaZero(segHora, 2);
-	}
+    /** Tempo restante no formato HH:MM:SS. */
+    public String transHora() {
+        return formatar(restantes);
+    }
 
-	private int intHora;
-	private int resHora;
+    /** Formata uma quantidade de segundos como HH:MM:SS. */
+    public static String formatar(int segundos) {
+        int total = Math.max(0, segundos);
+        int horas = total / 3600;
+        int minutos = (total % 3600) / 60;
+        int seg = total % 60;
+        return String.format("%02d:%02d:%02d", horas, minutos, seg);
+    }
 }

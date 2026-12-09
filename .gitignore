@@ -1,8 +1,10 @@
 ### JAVA & COMPILAÇÃO ###
 # Ignora toda a pasta de saída de compilação
 classes/
+build/
 *.class
 *.jar
+!libs/*.jar
 *.war
 *.ear
 

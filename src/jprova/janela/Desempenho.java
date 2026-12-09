@@ -1,162 +1,217 @@
 package jprova.janela;
 
-import jprova.banco.Questao;
-import jprova.util.Atributo;
-import jprova.util.Tempo;
+import java.awt.Dimension;
+import java.awt.event.KeyEvent;
+import java.io.File;
 
-import java.text.DecimalFormat;
-import java.text.DecimalFormatSymbols;
-import javax.swing.*;
+import javax.swing.JButton;
+import javax.swing.JComponent;
+import javax.swing.JDialog;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
+import javax.swing.JTextField;
+import javax.swing.KeyStroke;
+import javax.swing.SwingConstants;
+import javax.swing.table.AbstractTableModel;
+import javax.swing.table.DefaultTableCellRenderer;
 
-import java.util.List;
-import java.util.Locale;
+import jprova.banco.ResultadoProva;
+import jprova.util.Icones;
+
+import net.miginfocom.swing.MigLayout;
 
 /**
- * Mostrar o Desempenho
- * @author Fernando
+ * Tela de desempenho: tempo, acertos, nota e resultado por área.
  */
 public class Desempenho extends JDialog {
 
-	public Desempenho(List<Questao> questoes, int totalTempo) {
-        Locale LOCAL = new Locale("pt", "BR");
-		FORMAT = new DecimalFormat("##0.00", new DecimalFormatSymbols(LOCAL));
+    private static final long serialVersionUID = 1L;
 
-		labAC = new JLabel[Atributo.ac.size()];
-		aAC = new int[Atributo.ac.size()];
-		tAC = new int[Atributo.ac.size()];
-		this.questoes = questoes;
-		this.totalTempo = totalTempo;
-		computarAcertos();
-		mostrar();
-	}
+    private final ResultadoProva resultado;
+    private final JTextField edtNome = MntComponents.campo(24);
 
-	public final void mostrar() {
-		setTitle("Desempenho");
-		getContentPane().setLayout(null);
-		getContentPane().setBackground(new java.awt.Color(238, 238, 238));
-		setSize(650, 420);
-		setLocationRelativeTo(null);
-		setResizable(false);
-		setModal(true);
-		Tempo tempo = new Tempo();
-		
-		getContentPane().add(MntComponents.getJLabel("De Tempo:", 10, 10, 80, 13), null);
-		tempo.setResHora(Atributo.tempo - totalTempo);
+    public Desempenho(ResultadoProva resultado) {
+        super((java.awt.Frame) null, "Desempenho", true);
+        this.resultado = resultado;
+        montar();
+    }
 
-		labGasto = MntComponents.getJLabel("Gasto: " + tempo.transHora(), 
-			10, 30, 240, 13);
-		getContentPane().add(labGasto, null);
-		tempo.setResHora(totalFeitos != 0 ? tempo.getResHora() / totalFeitos : 0);
+    private void montar() {
+        setDefaultCloseOperation(DISPOSE_ON_CLOSE);
+        setMinimumSize(new Dimension(720, 560));
+        setSize(780, 640);
+        setLocationRelativeTo(null);
+        setResizable(true);
 
-		labMedia = MntComponents.getJLabel("M\351dia gasta por quest\343o: " + tempo.transHora(), 
-			10, 47, 350, 13);
-		getContentPane().add(labMedia, null);
+        JPanel raiz = new JPanel(new MigLayout("fill, insets 20, gap 14", "[grow]", "[][][grow][]"));
+        raiz.add(cabecalho(), "growx, wrap");
+        raiz.add(cartoesResumo(), "growx, wrap");
+        raiz.add(cartaoAreas(), "grow, wrap");
+        raiz.add(rodape(), "growx");
+        setContentPane(raiz);
 
-		getContentPane().add(MntComponents.getJLabel("De Quest\365es:", 
-			10, 80, 100, 13), null);
+        getRootPane().registerKeyboardAction(e -> dispose(),
+                KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
+                JComponent.WHEN_IN_FOCUSED_WINDOW);
+        getRootPane().setDefaultButton(null);
+        setVisible(true);
+    }
 
-		labAcertadas = MntComponents.getJLabel(
-			"Quantidade Acertadas: " + acerto + " de " + questoes.size(), 
-			10, 105, 400, 13);
-		getContentPane().add(labAcertadas, null);
-		
-		labPercentual = MntComponents.getJLabel(
-			"Percentual Acertado: " + mstPercentual(acerto, questoes.size()) + " %", 
-			10, 120, 400, 13);
-		getContentPane().add(labPercentual, null);
+    private JPanel cabecalho() {
+        JPanel painel = new JPanel(new MigLayout("fillx, insets 0", "[grow][]"));
+        JPanel textos = new JPanel(new MigLayout("insets 0, gap 2", "[grow]", "[]"));
+        textos.add(MntComponents.titulo("Desempenho"), "wrap");
+        textos.add(MntComponents.legenda("Resumo do seu simulado"), "wrap");
+        painel.add(textos, "growx");
+        painel.add(MntComponents.destaque("Nota " + resultado.getNotaFormatada()), "aligny top, right");
+        return painel;
+    }
 
-		getContentPane().add(MntComponents.getJLabel("Por \301rea de conhecimento:", 10, 150, 220, 13), null);
-		int posTop = 175;
-		for (int i = 0; i < Atributo.ac.size(); i++) {
-			labAC[i] = MntComponents.getJLabel(Atributo.ac.get(i) +
-                    ": " +
-                    aAC[i] + " de " + tAC[i] + " (" +
-                    mstPercentual(aAC[i], tAC[i]) + " %)", (i % 2 == 0)?10:300, posTop, 280, 13);
-			getContentPane().add(labAC[i], null);
-			if (i % 2 != 0) posTop += 15;
-		}
-		getContentPane().add(MntComponents.getJLabel("Sua Nota foi: " + FORMAT.format(notaProva), 230, 150, 400, 13), null);
-		
-		getContentPane().add(MntComponents.getJLabel("Seu Nome:", 10, 320, 80, 30), null);
-		edtNome = new JTextField("");
-		edtNome.setBounds(new java.awt.Rectangle(90, 320, 300, 30));
-		getContentPane().add(edtNome, null);
+    private JPanel cartoesResumo() {
+        JPanel painel = new JPanel(new MigLayout("fill, insets 0, gap 14", "[grow][grow]"));
+        painel.add(cartaoTempo(), "grow");
+        painel.add(cartaoQuestoes(), "grow");
+        return painel;
+    }
 
-        JButton btSalvar = MntComponents.getJButtonTxt("Salvar", 490, 320, 100, 30,
-                e -> salvar());
-		getContentPane().add(btSalvar, null);
-		addWindowListener(new java.awt.event.WindowAdapter() {
-			public void windowClosing(java.awt.event.WindowEvent e) {
-				aoFechar();
-			}
-		});
-		setVisible(true);
-	}
+    private JPanel cartaoTempo() {
+        JPanel cartao = MntComponents.cartao(new MigLayout("fill, insets 0, gap 4", "[grow]", "[]"));
+        cartao.add(MntComponents.legenda("Tempo gasto"), "wrap");
+        cartao.add(MntComponents.destaque(resultado.getTempoGastoFormatado()), "wrap");
+        cartao.add(MntComponents.corpo("Média por questão: " + resultado.getTempoMedioFormatado()),
+                "growx, wrap");
+        cartao.add(MntComponents.legenda("Tempo total da prova: "
+                + jprova.util.Tempo.formatar(resultado.getTempoTotal())), "growx");
+        return cartao;
+    }
 
-	private void aoFechar() {
-		dispose();
-	}
+    private JPanel cartaoQuestoes() {
+        JPanel cartao = MntComponents.cartao(new MigLayout("fill, insets 0, gap 4", "[grow]", "[]"));
+        cartao.add(MntComponents.legenda("Questões acertadas"), "wrap");
+        cartao.add(MntComponents.destaque(resultado.getAcertos() + " de " + resultado.getTotal()), "wrap");
+        cartao.add(MntComponents.corpo("Percentual: " + resultado.getPercentualAcertoFormatado() + " %"),
+                "growx, wrap");
+        cartao.add(MntComponents.legenda("Respondidas: " + resultado.getRespondidas()),
+                "growx");
+        return cartao;
+    }
 
-	private String mstPercentual(int val1, int val2) {
-		return (val2 == 0)?"0,00":
-                FORMAT.format(((double) val1 * 100D) / (double) val2);
-	}
+    private JPanel cartaoAreas() {
+        JPanel cartao = MntComponents.cartao(new MigLayout("fill, insets 0, gap 8", "[grow]", "[][grow]"));
+        cartao.add(MntComponents.subtitulo("Por área de conhecimento"), "growx, wrap");
 
-	private void salvar() {
-		try {
-			Relatorio relatorio = new Relatorio(labAC, questoes);
-			relatorio.setNome(edtNome.getText());
-			relatorio.setGasto(labGasto.getText());
-			relatorio.setMedia(labMedia.getText());
-			relatorio.setAcertadas(labAcertadas.getText());
-			relatorio.setPercentual(labPercentual.getText());
-			relatorio.salvar(notaProva, edtNome.getText());
-			JOptionPane.showMessageDialog(this,
-				"Arquivo foi salvo corretamente. Feche a aplicação!");
-		} catch (Exception e) {
-			JOptionPane.showMessageDialog(this,
-				"Erro na Gera\347\343o do Arquivo de Desempenho", "Erro", JOptionPane.ERROR_MESSAGE);
-		}
-	}
+        JTable tabela = new JTable(new AreasTableModel(resultado));
+        MntComponents.estilizarTabela(tabela);
+        tabela.setFillsViewportHeight(true);
+        DefaultTableCellRenderer direita = new DefaultTableCellRenderer();
+        direita.setHorizontalAlignment(SwingConstants.RIGHT);
+        tabela.getColumnModel().getColumn(1).setCellRenderer(direita);
+        tabela.getColumnModel().getColumn(2).setCellRenderer(direita);
+        tabela.getColumnModel().getColumn(3).setCellRenderer(direita);
+        tabela.getColumnModel().getColumn(0).setPreferredWidth(320);
+        tabela.getColumnModel().getColumn(1).setPreferredWidth(70);
+        tabela.getColumnModel().getColumn(2).setPreferredWidth(60);
+        tabela.getColumnModel().getColumn(3).setPreferredWidth(70);
 
-	private void computarAcertos() {
-		totalFeitos = 0;
-		notaProva = 0.0;
-        for (Questao qst : questoes) {
-            if (!qst.getOpcaoEscolhida().isEmpty())
-                totalFeitos++;
-            for (int i = 0; i < Atributo.ac.size(); i++) {
-                if (!qst.getArea().equals(Atributo.ac.get(i)))
-                    continue;
-                tAC[i]++;
-                break;
-            }
-            if (qst.isCorrigir()) {
-                for (int i = 0; i < Atributo.ac.size(); i++) {
-                    if (!qst.getArea().equals(Atributo.ac.get(i)))
-                        continue;
-                    aAC[i]++;
-                    break;
-                }
-                acerto++;
-                notaProva += qst.getValorQst();
+        JScrollPane scroll = MntComponents.rolagem(tabela);
+        scroll.setBorder(javax.swing.BorderFactory.createEmptyBorder());
+        cartao.add(scroll, "grow");
+        return cartao;
+    }
+
+    private JPanel rodape() {
+        JPanel painel = new JPanel(new MigLayout("fillx, insets 0, gap 8", "[][grow][][]"));
+        painel.add(MntComponents.corpo("Seu nome:"), "aligny center");
+        painel.add(edtNome, "growx, h 36!");
+        JButton salvar = MntComponents.primario("Salvar PDF", Icones.salvar(18), e -> salvar());
+        // Larguras fixas com folga: sem isso o arredondamento do layout pode
+        // deixar o botão estreito demais e o texto virar "Fec...".
+        painel.add(salvar, "h 36!, w 140!");
+        painel.add(MntComponents.secundario("Fechar", e -> dispose()), "h 36!, w 100!");
+        return painel;
+    }
+
+    private void salvar() {
+        String nome = edtNome.getText().strip();
+        if (nome.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Informe seu nome para gerar o relatório.",
+                    "Nome obrigatório", JOptionPane.WARNING_MESSAGE);
+            edtNome.requestFocusInWindow();
+            return;
+        }
+
+        File destino = new File(System.getProperty("user.dir"),
+                "Desemp_" + Relatorio.iniciais(nome) + ".pdf");
+        // Sem escolha de local: se já existir um arquivo com esse nome,
+        // gera um nome livre para não sobrescrever resultados anteriores.
+        destino = nomeLivre(destino);
+
+        try {
+            new Relatorio(resultado).salvar(destino, nome);
+            JOptionPane.showMessageDialog(this,
+                    "Relatório salvo em:\n" + destino.getAbsolutePath(),
+                    "Relatório gerado", JOptionPane.INFORMATION_MESSAGE);
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this,
+                    "Erro ao gerar o relatório:\n" + ex.getMessage(),
+                    "Erro", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    /** Devolve um nome de arquivo ainda inexistente na pasta informada. */
+    private static File nomeLivre(File desejado) {
+        if (!desejado.exists()) {
+            return desejado;
+        }
+        String nome = desejado.getName();
+        int ponto = nome.toLowerCase(java.util.Locale.ROOT).lastIndexOf(".pdf");
+        String base = ponto > 0 ? nome.substring(0, ponto) : nome;
+        String extensao = ponto > 0 ? nome.substring(ponto) : ".pdf";
+        for (int i = 2; ; i++) {
+            File alternativa = new File(desejado.getParentFile(), base + " (" + i + ")" + extensao);
+            if (!alternativa.exists()) {
+                return alternativa;
             }
         }
-	}
+    }
 
-    private final DecimalFormat FORMAT;
-	
-	private double notaProva = 0.0;
-	private JTextField edtNome;
-	private JLabel labGasto;
-	private JLabel labAcertadas;
-	private JLabel labMedia;
-	private JLabel labPercentual;
-    private final JLabel[] labAC;
-	private final List<Questao> questoes;
-	private final int totalTempo;
-	private int totalFeitos;
-	private int acerto;
-	private final int[] aAC;
-	private final int[] tAC;
+    private static final class AreasTableModel extends AbstractTableModel {
+
+        private static final long serialVersionUID = 1L;
+        private static final String[] COLUNAS = {"Área", "Acertos", "Total", "%"};
+        private final transient ResultadoProva resultado;
+
+        private AreasTableModel(ResultadoProva resultado) {
+            this.resultado = resultado;
+        }
+
+        @Override
+        public int getRowCount() {
+            return resultado.getAreas().size();
+        }
+
+        @Override
+        public int getColumnCount() {
+            return COLUNAS.length;
+        }
+
+        @Override
+        public String getColumnName(int coluna) {
+            return COLUNAS[coluna];
+        }
+
+        @Override
+        public Object getValueAt(int linha, int coluna) {
+            ResultadoProva.Area area = resultado.getAreas().get(linha);
+            return switch (coluna) {
+                case 0 -> area.nome();
+                case 1 -> area.acertos();
+                case 2 -> area.total();
+                case 3 -> ResultadoProva.formatarPercentual(area.acertos(), area.total()) + " %";
+                default -> "";
+            };
+        }
+    }
 }
